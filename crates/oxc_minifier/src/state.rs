@@ -128,7 +128,7 @@ pub struct MinifierState<'a> {
     /// the lifetime of this run.
     config: CompressionConfig,
 
-    /// Dense per-pass values, sparse persistent metadata, and optional
+    /// Dense per-pass values, persistent metadata, and optional
     /// reachability data indexed by semantic symbols.
     pub(crate) symbols: SymbolState<'a>,
 
