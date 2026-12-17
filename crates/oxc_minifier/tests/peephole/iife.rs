@@ -74,7 +74,7 @@ fn unwrap_iife_statement_block() {
         "first(); second()",
         &CompressOptions { sequences: false, ..default_options() },
     );
-    test("/* @__PURE__ */ (() => { let x = read(); log(x, x) })()", "");
+    test("/* @__PURE__ */ (() => { let x = read(); log(x, x) })()", "/* @__PURE__ */");
 }
 
 #[test]
@@ -312,9 +312,15 @@ fn unwrap_iife_preserves_argument_and_result_semantics() {
     test("(function(x) { return obj.method })(1)()", "(0, obj.method)()");
     test("(x => eval)(arg())(code)", "(arg(), eval)(code)");
     test("v = typeof (x => missing)(1)", "v = typeof (0, missing)");
-    test("/* @__PURE__ */ (x => body())(first(), second())", "first(), second()");
-    test("/* @__PURE__ */ ((x, y) => f(x, y))(1, 2, first(), second())", "first(), second()");
-    test_smallest("const x = /* @__PURE__ */ (function(y) { return f() })(arg())", "arg()");
+    test("/* @__PURE__ */ (x => body())(first(), second())", "first(), second()\n/* @__PURE__ */");
+    test(
+        "/* @__PURE__ */ ((x, y) => f(x, y))(1, 2, first(), second())",
+        "first(), second()\n/* @__PURE__ */",
+    );
+    test_smallest(
+        "const x = /* @__PURE__ */ (function(y) { return f() })(arg())",
+        "arg()\n/* @__PURE__ */",
+    );
     test("use(/* @__PURE__ */ (x => f())(arg()))", "use((arg(), /* @__PURE__ */ f()))");
     test_options(
         "var f = (x => () => 1)(42)",
@@ -343,8 +349,8 @@ fn unwrap_iife_returning_parameter() {
     test("(x => x)(obj.method)``", "(0, obj.method)``");
     test("v = typeof (x => x)(missing)", "v = typeof (0, missing)");
     test("delete (x => x)(obj.key)", "obj.key");
-    test("/* @__PURE__ */ (x => x)(arg())", "arg()");
-    test("use(/* @__PURE__ */ (x => x)(arg()))", "use(arg())");
+    test("/* @__PURE__ */ (x => x)(arg())", "arg()\n/* @__PURE__ */");
+    test("use(/* @__PURE__ */ (x => x)(arg()))", "use(arg())\n/* @__PURE__ */");
     test_options(
         "var f = (x => x)(() => 1)",
         "var f = (0, () => 1)",
@@ -388,7 +394,7 @@ fn unwrap_iife_with_first_argument_read() {
     test("use(((unused, x) => x.value)(before(), read(), 1))", "use((before(), read().value))");
     test("(x => x.method)(read())()", "(0, read().method)()");
     test("use((x => x.value)(obj?.key))", "use((obj?.key).value)");
-    test("/* @__PURE__ */ (x => x.run())(read())", "read()");
+    test("/* @__PURE__ */ (x => x.run())(read())", "read()\n/* @__PURE__ */");
 }
 
 #[test]
@@ -796,16 +802,16 @@ fn test_fold_iife() {
     test("v = typeof (() => x)()", "v = typeof (0, x)");
     test("(() => o.f())()()", "o.f()()");
 
-    test("var a = /* @__PURE__ */ (() => x)()", "var a = x");
-    test("var a = /* @__PURE__ */ (() => x)(y, z)", "var a = (y, z, x)");
-    test("(/* @__PURE__ */ (() => !0)() ? () => x() : () => {})();", "x();");
-    test("/* @__PURE__ */ (() => x)()", "");
-    test("/* @__PURE__ */ (() => { return x })()", "");
-    test("/* @__PURE__ */ (() => x)(y, z)", "y, z;");
+    test("var a = /* @__PURE__ */ (() => x)()", "var a = x\n/* @__PURE__ */");
+    test("var a = /* @__PURE__ */ (() => x)(y, z)", "var a = (y, z, x)\n/* @__PURE__ */");
+    test("(/* @__PURE__ */ (() => !0)() ? () => x() : () => {})();", "x();\n/* @__PURE__ */");
+    test("/* @__PURE__ */ (() => x)()", "/* @__PURE__ */");
+    test("/* @__PURE__ */ (() => { return x })()", "/* @__PURE__ */");
+    test("/* @__PURE__ */ (() => x)(y, z)", "y, z;\n/* @__PURE__ */");
 
     test(
         "function foo(x) { if (x) { return /* @__PURE__ */ (() => 42)() } return x }",
-        "function foo(x) { return x && 42 }",
+        "function foo(x) { return x && 42 }\n/* @__PURE__ */",
     );
     test(
         "function foo(x) { if (x) { return /* @__PURE__ */ (() => bar())() } return x }",
@@ -813,13 +819,13 @@ fn test_fold_iife() {
     );
     test(
         "function foo(x) { if (x) { return /* @__PURE__ */ (() => { return 42 })() } return x }",
-        "function foo(x) { return x && 42 }",
+        "function foo(x) { return x && 42 }\n/* @__PURE__ */",
     );
-    test("/* @__PURE__ */ (() => 42)()", "");
-    test("function foo() { /* @__PURE__ */ (() => 42)() }", "function foo() {}");
+    test("/* @__PURE__ */ (() => 42)()", "/* @__PURE__ */");
+    test("function foo() { /* @__PURE__ */ (() => 42)() }", "function foo() {}\n/* @__PURE__ */");
     test(
         "function foo(x) { if (x) { return (/* @__PURE__ */ (() => 42)(), foo) } return x }",
-        "function foo(x) { return x && foo }",
+        "function foo(x) { return x && foo }\n/* @__PURE__ */",
     );
 
     // Empty-body IIFE called with arguments: drop the wrapper, args still

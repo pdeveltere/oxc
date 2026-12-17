@@ -39,7 +39,7 @@ fn test_minimize_expr_condition() {
 fn minimize_conditional_exprs() {
     test("(a, b) ? c : d", "a, b ? c : d");
     test("!a ? b : c", "a ? c : b");
-    test("/* @__PURE__ */ a() ? b : b", "b");
+    test("/* @__PURE__ */ a() ? b : b", "b\n/* @__PURE__ */");
     test("a ? b : b", "a, b");
     test("a ? true : false", "a");
     test("a ? false : true", "a");

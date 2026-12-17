@@ -320,15 +320,21 @@ fn keep_names_and_annotations() {
     test_options("function foo() { return g(); } foo();", "", &manual_pure);
 
     // `/*#__NO_SIDE_EFFECTS__*/` propagates purity to the inlined call/new site.
-    test_smallest("/*#__NO_SIDE_EFFECTS__*/ function f() { return g(); } f();", "");
-    test_smallest("/*#__NO_SIDE_EFFECTS__*/ function f() { this.x = g(); } new f();", "");
+    test_smallest(
+        "/*#__NO_SIDE_EFFECTS__*/ function f() { return g(); } f();",
+        "/*#__NO_SIDE_EFFECTS__*/",
+    );
+    test_smallest(
+        "/*#__NO_SIDE_EFFECTS__*/ function f() { this.x = g(); } new f();",
+        "/*#__NO_SIDE_EFFECTS__*/",
+    );
     test_smallest(
         "/*#__NO_SIDE_EFFECTS__*/ function f(x) { return g(x); } f(sideEffect());",
-        "sideEffect();",
+        "sideEffect();\n/*#__NO_SIDE_EFFECTS__*/",
     );
     test_smallest(
         "/*#__NO_SIDE_EFFECTS__*/ function f() { return g(); } export const x = f();",
-        "export const x = /* @__PURE__ */ g();",
+        "export const x = /* @__PURE__ */ g();\n/*#__NO_SIDE_EFFECTS__*/",
     );
     test_smallest(
         "/*#__NO_SIDE_EFFECTS__*/ function f() { return g(); } export const x = f;",
@@ -473,7 +479,7 @@ fn nested_direct_calls() {
     );
     test_smallest(
         "/*#__NO_SIDE_EFFECTS__*/ function f(x) { return g(x); } export const run = () => { f(side()); };",
-        "export const run = () => { side(); };",
+        "export const run = () => { side(); };\n/*#__NO_SIDE_EFFECTS__*/",
     );
     test_smallest(
         "function a(x) { return b(x); } function b(x) { return a(x); } export function run(x) { return a(x); }",

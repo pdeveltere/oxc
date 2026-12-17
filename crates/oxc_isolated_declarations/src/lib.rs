@@ -11,6 +11,7 @@ use rustc_hash::{FxHashMap, FxHashSet};
 
 use oxc_allocator::{Allocator, ArenaVec, CloneIn, GetAllocator};
 use oxc_ast::{
+    AstKind,
     ast::*,
     builder::{AstBuilder, GetAstBuilder},
 };
@@ -18,6 +19,7 @@ use oxc_ast_visit::Visit;
 use oxc_diagnostics::{Diagnostics, OxcDiagnostic};
 use oxc_span::{GetSpan, SPAN, SourceType};
 use oxc_str::{IdentHashSet, Str};
+use oxc_syntax::node::{NodeId, NodeIdCounter};
 
 use crate::{diagnostics::function_with_assigning_properties, scope::ScopeTree};
 
@@ -97,7 +99,7 @@ impl<'a> IsolatedDeclarations<'a> {
         };
         let source_type = SourceType::d_ts();
         let stmts = self.transform_program(program);
-        let program = Program::new(
+        let mut program = Program::new(
             SPAN,
             source_type,
             program.source_text,
@@ -114,6 +116,18 @@ impl<'a> IsolatedDeclarations<'a> {
             stmts,
             &self,
         );
+        if !program.comments.is_empty() {
+            let mut owners = JsDocOwners {
+                ids: program.comments.iter().map(|comment| (comment.attached_to, None)).collect(),
+                counter: program.next_node_id,
+            };
+            owners.visit_statements(&program.body);
+            program.comments.retain(|comment| {
+                let id = owners.ids[&comment.attached_to];
+                comment.node_id.set(id);
+                id.is_some()
+            });
+        }
         IsolatedDeclarationsReturn { program, diagnostics: self.take_errors() }
     }
 
@@ -712,6 +726,22 @@ impl<'a> IsolatedDeclarations<'a> {
     fn is_declare(&self) -> bool {
         // If we are in a module block, we don't need to add declare
         !self.scope.is_ts_module_block()
+    }
+}
+
+struct JsDocOwners<'a> {
+    ids: FxHashMap<u32, Option<NodeId>>,
+    counter: NodeIdCounter<'a>,
+}
+
+impl<'a> Visit<'a> for JsDocOwners<'a> {
+    fn enter_node(&mut self, kind: AstKind<'a>) {
+        if let Some(owner @ None) = self.ids.get_mut(&kind.span().start) {
+            if kind.node_id() == NodeId::DUMMY {
+                kind.set_node_id(self.counter.next_id());
+            }
+            *owner = Some(kind.node_id());
+        }
     }
 }
 

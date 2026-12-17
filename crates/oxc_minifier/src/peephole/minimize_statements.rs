@@ -1789,14 +1789,11 @@ impl<'a, 'b> SingleUseSubstituter<'a, 'b> {
         match target_expr {
             Expression::Identifier(id) => {
                 if id.name == self.search_for {
-                    // Preserve the span of the target identifier so that comments
-                    // attached to it (via `attached_to`) remain correctly associated
-                    // with the replacement expression.
-                    // https://github.com/rolldown/rolldown/issues/8248
-                    let target_span = target_expr.span();
                     let mut new_expr = self.replacement.take_in(self.ctx);
-                    // Span fix-up on the still-owned new node before the slot replacement, not the slot replacement itself.
-                    *new_expr.span_mut() = target_span;
+                    *new_expr.span_mut() = id.span;
+                    if new_expr.is_literal() {
+                        new_expr.set_node_id(id.node_id());
+                    }
                     self.ctx.replace_expression(target_expr, new_expr);
                     return ControlFlow::Break(true);
                 }

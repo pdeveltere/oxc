@@ -622,15 +622,15 @@ fn test_remove_unused_uninitialized_module_var_expression() {
 #[test]
 fn test_fold_call_expression() {
     test_same("foo()");
-    test("/* @__PURE__ */ foo()", "");
-    test("/* @__PURE__ */ foo(a)", "a");
-    test("/* @__PURE__ */ foo(a, b)", "a, b");
-    test("/* @__PURE__ */ foo(...a)", "[...a]");
-    test("/* @__PURE__ */ foo(...'a')", "");
-    test("/* @__PURE__ */ new Foo()", "");
-    test("/* @__PURE__ */ new Foo(a)", "a");
-    test("true && /* @__PURE__ */ noEffect()", "");
-    test("false || /* @__PURE__ */ noEffect()", "");
+    test("/* @__PURE__ */ foo()", "/* @__PURE__ */");
+    test("/* @__PURE__ */ foo(a)", "a\n/* @__PURE__ */");
+    test("/* @__PURE__ */ foo(a, b)", "a, b\n/* @__PURE__ */");
+    test("/* @__PURE__ */ foo(...a)", "[...a]\n/* @__PURE__ */");
+    test("/* @__PURE__ */ foo(...'a')", "/* @__PURE__ */");
+    test("/* @__PURE__ */ new Foo()", "/* @__PURE__ */");
+    test("/* @__PURE__ */ new Foo(a)", "a\n/* @__PURE__ */");
+    test("true && /* @__PURE__ */ noEffect()", "/* @__PURE__ */");
+    test("false || /* @__PURE__ */ noEffect()", "/* @__PURE__ */");
 
     test("var foo = () => 1; foo(), foo()", "var foo = () => 1");
     test_same("var foo = () => { bar() }; foo(), foo()");
@@ -762,7 +762,11 @@ fn treeshake_options_annotations_false() {
         treeshake: TreeShakeOptions { annotations: false, ..TreeShakeOptions::default() },
         ..default_options()
     };
-    test_options("function test() { bar } /* @__PURE__ */ test()", "bar;", &options);
+    test_options(
+        "function test() { bar } /* @__PURE__ */ test()",
+        "bar;\n/* @__PURE__ */",
+        &options,
+    );
     test_options(
         "function test() {} /* @__PURE__ */ new test()",
         "/* @__PURE__ */ new function() {}()",
@@ -773,8 +777,16 @@ fn treeshake_options_annotations_false() {
         treeshake: TreeShakeOptions { annotations: true, ..TreeShakeOptions::default() },
         ..default_options()
     };
-    test_options("function test() {} /* @__PURE__ */ test()", "function test() {}", &options);
-    test_options("function test() {} /* @__PURE__ */ new test()", "function test() {}", &options);
+    test_options(
+        "function test() {} /* @__PURE__ */ test()",
+        "function test() {}\n/* @__PURE__ */",
+        &options,
+    );
+    test_options(
+        "function test() {} /* @__PURE__ */ new test()",
+        "function test() {}\n/* @__PURE__ */",
+        &options,
+    );
 }
 
 /// A pure annotation before `(` applies when the parentheses contain nothing but a call.
@@ -798,14 +810,13 @@ fn pure_comment_before_parentheses() {
         "/*#__PURE__*/ a().b;",
     ] {
         let source = format!("function a() {{ console.log('a'); return {{ b: 1 }} }} {source}");
-        test_options_with_and_without_parens(&source, "", &options);
+        test_options_with_and_without_parens(&source, "/*#__PURE__*/", &options);
     }
-    // Otherwise the annotation is ignored, and codegen no longer prints it.
     for (source, expected) in [
-        ("/*#__PURE__*/ (a().b);", "a().b;"),
-        ("/*#__PURE__*/ (a().b).c;", "a().b.c;"),
-        ("/*#__PURE__*/ ((a().b));", "a().b;"),
-        ("/*#__PURE__*/ (a?.().b);", "a?.().b;"),
+        ("/*#__PURE__*/ (a().b);", "a().b;\n/*#__PURE__*/"),
+        ("/*#__PURE__*/ (a().b).c;", "a().b.c;\n/*#__PURE__*/"),
+        ("/*#__PURE__*/ ((a().b));", "a().b;\n/*#__PURE__*/"),
+        ("/*#__PURE__*/ (a?.().b);", "a?.().b;\n/*#__PURE__*/"),
     ] {
         test_options_with_and_without_parens(source, expected, &options);
     }

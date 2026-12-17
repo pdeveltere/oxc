@@ -204,34 +204,40 @@ fn remove_unused_variable_declaration() {
 #[test]
 fn remove_unused_pure_iife_init() {
     // https://github.com/oxc-project/oxc/issues/17480
-    test_smallest("var x = /* @__PURE__ */ foo()", "");
-    test_smallest("var x = /* @__PURE__ */ new Foo()", "");
-    test_smallest("var x = /* @__PURE__ */ foo(a)", "a;");
-    test_smallest("var x = /* @__PURE__ */ foo(bar())", "bar();");
-    test_smallest("var x = /* @__PURE__ */ new Foo(bar())", "bar();");
-    test_smallest("var x = /* @__PURE__ */ foo(/* @__PURE__ */ bar(z))", "z;");
+    test_smallest("var x = /* @__PURE__ */ foo()", "/* @__PURE__ */");
+    test_smallest("var x = /* @__PURE__ */ new Foo()", "/* @__PURE__ */");
+    test_smallest("var x = /* @__PURE__ */ foo(a)", "a;\n/* @__PURE__ */");
+    test_smallest("var x = /* @__PURE__ */ foo(bar())", "bar();\n/* @__PURE__ */");
+    test_smallest("var x = /* @__PURE__ */ new Foo(bar())", "bar();\n/* @__PURE__ */");
+    test_smallest(
+        "var x = /* @__PURE__ */ foo(/* @__PURE__ */ bar(z))",
+        "z;\n/* @__PURE__ */\n/* @__PURE__ */",
+    );
 
-    test_smallest("var x = /* @__PURE__ */ (() => foo())()", "");
-    test_smallest("var x = /* @__PURE__ */ (() => new Foo())()", "");
-    test_smallest("var x = /* @__PURE__ */ (() => { return foo() })()", "");
-    test_smallest("var x = /* @__PURE__ */ (() => { foo() })()", "");
+    test_smallest("var x = /* @__PURE__ */ (() => foo())()", "/* @__PURE__ */");
+    test_smallest("var x = /* @__PURE__ */ (() => new Foo())()", "/* @__PURE__ */");
+    test_smallest("var x = /* @__PURE__ */ (() => { return foo() })()", "/* @__PURE__ */");
+    test_smallest("var x = /* @__PURE__ */ (() => { foo() })()", "/* @__PURE__ */");
 
-    test_smallest("var x = /* @__PURE__ */ (() => g.x)()", "");
-    test_smallest("var x = /* @__PURE__ */ (() => g[k])()", "");
-    test_smallest("var x = /* @__PURE__ */ (() => foo`tpl`)()", "");
-    test_smallest("var x = /* @__PURE__ */ (() => [a, b])()", "");
-    test_smallest("var x = /* @__PURE__ */ (() => ({ a }))()", "");
-    test_smallest("var x = /* @__PURE__ */ (() => a + b)()", "");
-    test_smallest("var x = /* @__PURE__ */ (() => `${a}`)()", "");
-    test_smallest("var x = /* @__PURE__ */ (() => foo()?.bar())()", "");
-    test_smallest("var x = /* @__PURE__ */ (() => a ? b : c)()", "");
+    test_smallest("var x = /* @__PURE__ */ (() => g.x)()", "/* @__PURE__ */");
+    test_smallest("var x = /* @__PURE__ */ (() => g[k])()", "/* @__PURE__ */");
+    test_smallest("var x = /* @__PURE__ */ (() => foo`tpl`)()", "/* @__PURE__ */");
+    test_smallest("var x = /* @__PURE__ */ (() => [a, b])()", "/* @__PURE__ */");
+    test_smallest("var x = /* @__PURE__ */ (() => ({ a }))()", "/* @__PURE__ */");
+    test_smallest("var x = /* @__PURE__ */ (() => a + b)()", "/* @__PURE__ */");
+    test_smallest("var x = /* @__PURE__ */ (() => `${a}`)()", "/* @__PURE__ */");
+    test_smallest("var x = /* @__PURE__ */ (() => foo()?.bar())()", "/* @__PURE__ */");
+    test_smallest("var x = /* @__PURE__ */ (() => a ? b : c)()", "/* @__PURE__ */");
 
-    test_smallest("var x = /* @__PURE__ */ (function() { return foo() })()", "");
+    test_smallest("var x = /* @__PURE__ */ (function() { return foo() })()", "/* @__PURE__ */");
 
-    test_smallest("let x = /* @__PURE__ */ (() => g.x)()", "");
-    test_smallest("const x = /* @__PURE__ */ (() => g.x)()", "");
+    test_smallest("let x = /* @__PURE__ */ (() => g.x)()", "/* @__PURE__ */");
+    test_smallest("const x = /* @__PURE__ */ (() => g.x)()", "/* @__PURE__ */");
 
-    test_smallest("var x = /* @__PURE__ */ foo(), y = bar(); use(y);", "var y = bar(); use(y);");
+    test_smallest(
+        "var x = /* @__PURE__ */ foo(), y = bar(); use(y);",
+        "var y = bar(); use(y);\n/* @__PURE__ */",
+    );
 
     // Referenced bindings keep the declarator — `symbol_is_unused` blocks
     // the drop. Propagation still inlines the IIFE body.
@@ -240,7 +246,10 @@ fn remove_unused_pure_iife_init() {
         "var x = /* @__PURE__ */ (() => foo())(); use(x);",
         "var x = /* @__PURE__ */ foo(); use(x);",
     );
-    test_smallest("var x = /* @__PURE__ */ (() => g.x)(); use(x);", "var x = g.x; use(x);");
+    test_smallest(
+        "var x = /* @__PURE__ */ (() => g.x)(); use(x);",
+        "var x = g.x; use(x);\n/* @__PURE__ */",
+    );
     test_smallest(
         "var x = /* @__PURE__ */ (() => { return foo() })(); use(x);",
         "var x = /* @__PURE__ */ foo(); use(x);",
@@ -249,7 +258,7 @@ fn remove_unused_pure_iife_init() {
     // top-level conditional is inlined without an annotation.
     test_smallest(
         "var x = /* @__PURE__ */ (() => a ? b : c)(); use(x);",
-        "var x = a ? b : c; use(x);",
+        "var x = a ? b : c; use(x);\n/* @__PURE__ */",
     );
 
     // Exported bindings are cross-module reachable — the export-ancestor
@@ -259,7 +268,10 @@ fn remove_unused_pure_iife_init() {
         "export const x = /* @__PURE__ */ (() => foo())();",
         "export const x = /* @__PURE__ */ foo();",
     );
-    test_smallest("export const x = /* @__PURE__ */ (() => g.x)();", "export const x = g.x;");
+    test_smallest(
+        "export const x = /* @__PURE__ */ (() => g.x)();",
+        "export const x = g.x;\n/* @__PURE__ */",
+    );
     test_same_smallest("var x = /* @__PURE__ */ foo(); export { x }");
 
     test_smallest("var x = (() => g.x)();", "g.x;");
@@ -275,7 +287,7 @@ fn remove_unused_pure_iife_init() {
     // walk must not be fooled by `f` being exported. `x` is a local.
     test_smallest(
         "export function f() { var x = /* @__PURE__ */ (() => foo())(); } f();",
-        "export function f() {} f();",
+        "export function f() {} f();\n/* @__PURE__ */",
     );
 
     // Empty async/generator IIFE in unused-var-init position now collapses

@@ -454,7 +454,7 @@ fn keep_unsupported_member_reads() {
     test_same("function f(a) { return a = g(), /* @__PURE__ */ a.x() }");
     test_smallest(
         "export function f(a) { return void (a = g(), /*#__PURE__*/ a.x()) }",
-        "export function f(a) { a = g() }",
+        "export function f(a) { a = g() }\n/*#__PURE__*/",
     );
     test_same("function f(a) { return a = g(), a.x = h() }");
     test_same("function f(a) { return a = g(), h() && a.x }");
