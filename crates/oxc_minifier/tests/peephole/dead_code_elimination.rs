@@ -297,6 +297,14 @@ fn dce_logical_expression() {
 #[test]
 fn dce_var_hoisting() {
     test(
+        "export function f() { return value; // keep\nvar value = load(); }",
+        "export function f() { return value; // keep\nvar value; }",
+    );
+    test(
+        "export function f() { return 1;\n// unused\nvar value = load(); }",
+        "export function f() { return 1; }",
+    );
+    test(
         "function f() {
           KEEP();
           return () => {
@@ -658,6 +666,11 @@ fn drop_labels_with_vars() {
 #[test]
 fn keep_use_strict_directives() {
     test_same("'use strict'; export function foo() { 'use strict'; return 1; }");
+}
+
+#[test]
+fn preserve_negative_literal_comments() {
+    test_same("declareSymbol(4 /* Property */, -1 /* All */);");
 }
 
 #[test]

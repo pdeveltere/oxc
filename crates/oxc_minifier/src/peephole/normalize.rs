@@ -180,6 +180,7 @@ impl<'a> Traverse<'a> for Normalize {
             Expression::StaticMemberExpression(e) => Self::fold_number_nan_to_nan(e, ctx),
             _ => None,
         } {
+            e.set_node_id(expr.node_id());
             *expr = e;
         }
     }
