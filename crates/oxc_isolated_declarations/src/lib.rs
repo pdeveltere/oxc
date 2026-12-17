@@ -99,36 +99,39 @@ impl<'a> IsolatedDeclarations<'a> {
         };
         let source_type = SourceType::d_ts();
         let stmts = self.transform_program(program);
-        let mut program = Program::new(
-            SPAN,
-            source_type,
-            program.source_text,
-            ArenaVec::from_iter_in(
-                program
-                    .comments
-                    .iter()
-                    .filter(|c| c.is_jsdoc())
-                    .map(|comment| comment.clone_in(self.allocator())),
-                &self,
-            ),
-            None,
-            [],
-            stmts,
-            &self,
-        );
-        if !program.comments.is_empty() {
-            let mut owners = JsDocOwners {
-                ids: program.comments.iter().map(|comment| (comment.attached_to, None)).collect(),
-                counter: program.next_node_id,
-            };
-            owners.visit_statements(&program.body);
-            program.comments.retain(|comment| {
-                let id = owners.ids[&comment.attached_to];
-                comment.node_id.set(id);
-                id.is_some()
-            });
-        }
+        let comments = self.transform_jsdoc(&program.comments, &stmts);
+        let program =
+            Program::new(SPAN, source_type, program.source_text, comments, None, [], stmts, &self);
         IsolatedDeclarationsReturn { program, diagnostics: self.take_errors() }
+    }
+
+    fn transform_jsdoc(
+        &self,
+        comments: &[Comment],
+        stmts: &ArenaVec<'a, Statement<'a>>,
+    ) -> ArenaVec<'a, Comment> {
+        let jsdoc = comments.iter().filter(|comment| comment.is_jsdoc());
+        let mut owners = JsDocOwners {
+            ids: jsdoc
+                .clone()
+                .map(|comment| (comment.attached_to, JsDocTargets::default()))
+                .collect(),
+            counter: self.ast.counter(),
+        };
+        if owners.ids.is_empty() {
+            return ArenaVec::new_in(self);
+        }
+        owners.visit_statements(stmts);
+        let mut result = ArenaVec::with_capacity_in(owners.ids.len(), self);
+        for comment in jsdoc {
+            let targets = &owners.ids[&comment.attached_to];
+            for id in [targets.property, targets.declaration].into_iter().flatten() {
+                let comment = comment.clone();
+                comment.node_id.set(Some(id));
+                result.push(comment);
+            }
+        }
+        result
     }
 
     fn take_errors(&self) -> Diagnostics {
@@ -729,18 +732,32 @@ impl<'a> IsolatedDeclarations<'a> {
     }
 }
 
+#[derive(Default)]
+struct JsDocTargets {
+    property: Option<NodeId>,
+    declaration: Option<NodeId>,
+}
+
 struct JsDocOwners<'a> {
-    ids: FxHashMap<u32, Option<NodeId>>,
+    ids: FxHashMap<u32, JsDocTargets>,
     counter: NodeIdCounter<'a>,
 }
 
 impl<'a> Visit<'a> for JsDocOwners<'a> {
     fn enter_node(&mut self, kind: AstKind<'a>) {
-        if let Some(owner @ None) = self.ids.get_mut(&kind.span().start) {
-            if kind.node_id() == NodeId::DUMMY {
-                kind.set_node_id(self.counter.next_id());
-            }
-            *owner = Some(kind.node_id());
+        let Some(targets) = self.ids.get_mut(&kind.span().start) else { return };
+        if targets.declaration.is_some()
+            || (targets.property.is_some() && !matches!(kind, AstKind::FormalParameter(_)))
+        {
+            return;
+        }
+        if kind.node_id() == NodeId::DUMMY {
+            kind.set_node_id(self.counter.next_id());
+        }
+        if matches!(kind, AstKind::PropertyDefinition(_)) {
+            targets.property = Some(kind.node_id());
+        } else {
+            targets.declaration = Some(kind.node_id());
         }
     }
 }
