@@ -134,7 +134,7 @@ fn js_parser_test() {
     test("class x { ['-2147483649'] = y }", "class x { '-2147483649' = y;}");
     test("class Foo { static {} }", "class Foo {}");
     test("class Foo { static { 123 } }", "class Foo {}");
-    test("class Foo { static { /* @__PURE__ */ foo() } }", "class Foo {}\n/* @__PURE__ */");
+    test("class Foo { static { /* @__PURE__ */ foo() } }", "class Foo {}");
     test("class Foo { static { foo() } }", "class Foo { static { foo(); }}");
     test("x: break x", "");
     test("x: { break x; foo() }", "");
@@ -1302,8 +1302,8 @@ fn test_flatten_values() {
     test("(function*() { a() })()", "(function* () { a();})();");
     test("(async function() { a() })()", "(async function() { a();})();");
     test("(() => x)()", "x;");
-    test("/* @__PURE__ */ (() => x)()", "/* @__PURE__ */");
-    test("/* @__PURE__ */ (() => x)(y, z)", "y, z;\n/* @__PURE__ */");
+    test("/* @__PURE__ */ (() => x)()", "");
+    test("/* @__PURE__ */ (() => x)(y, z)", "y, z;");
     test("_ = `a${x}b${y}c`", "_ = `a${x}b${y}c`;");
     test("_ = `a${x}b${'y'}c`", "_ = `a${x}byc`;");
     test("_ = `a${'x'}b${y}c`", "_ = `axb${y}c`;");
@@ -1549,12 +1549,12 @@ fn test_remove_dead_expr() {
         "v = function(bound) { ({...bound}), foo() }",
     );
     test("console.log(1, foo(), bar())", "console.log(1, foo(), bar());");
-    test("/* @__PURE__ */ console.log(1, foo(), bar())", "foo(), bar();\n/* @__PURE__ */");
+    test("/* @__PURE__ */ console.log(1, foo(), bar())", "foo(), bar();");
     test("new TestCase(1, foo(), bar())", "new TestCase(1, foo(), bar());");
-    test("/* @__PURE__ */ new TestCase(1, foo(), bar())", "foo(), bar();\n/* @__PURE__ */");
+    test("/* @__PURE__ */ new TestCase(1, foo(), bar())", "foo(), bar();");
     test("let x = (1, 2)", "let x = 2;");
     test("let x = (y, 2)", "let x = (y, 2);");
-    test("let x = (/* @__PURE__ */ foo(bar), 2)", "let x = (bar, 2);\n/* @__PURE__ */");
+    test("let x = (/* @__PURE__ */ foo(bar), 2)", "let x = (bar, 2);");
     test("let x = (2, y)", "let x = y;");
     test("let x = (2, y)()", "let x = y();");
     test("let x = (true && y)()", "let x = y();");

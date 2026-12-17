@@ -217,7 +217,7 @@ fn dce_if_statement() {
     test("export function f(a) { if (a) {} }", "export function f(a) {}");
     test("export function f(a) { if (a); }", "export function f(a) {}");
     test("export function f(a) { if (a) {} else {} }", "export function f(a) {}");
-    test("const x = /*#__PURE__*/ make(); if (x) { if (false) foo(); }", "/*#__PURE__*/");
+    test("const x = /*#__PURE__*/ make(); if (x) { if (false) foo(); }", "");
     test("if (foo(), false) bar();", "foo();");
     test("if (foo(), true) {} else bar();", "foo();");
     test(
@@ -680,7 +680,7 @@ fn preserve_legal_comment_when_dce_removes_anchor() {
     );
     test_with_options(
         "// regular comment\nconst foo = 'value';\nconsole.log(foo);",
-        "console.log('value');\n// regular comment",
+        "console.log('value');",
         CompressOptions::dce(),
     );
     // No DCE → comment stays at its original anchor.
@@ -831,10 +831,7 @@ fn preserve_iife_in_dce_mode() {
     test_same("export const x = (value => value)(arg());");
     test_same("export const x = (value => foo(value))(1);");
     test_same("export const x = /* @__PURE__ */ (value => foo(value))(1);");
-    test(
-        "/* @__PURE__ */ ((x, y) => foo(x, y))(1, 2, first(), second());",
-        "first(), second();\n/* @__PURE__ */",
-    );
+    test("/* @__PURE__ */ ((x, y) => foo(x, y))(1, 2, first(), second());", "first(), second();");
     test_same("export const x = /* @__PURE__ */ (() => foo())();");
     test_same("export const x = /* @__PURE__ */ (() => new Foo())();");
     test_same("export const x = /* @__PURE__ */ (() => foo(bar()))();");

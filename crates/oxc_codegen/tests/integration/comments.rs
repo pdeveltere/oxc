@@ -25,6 +25,8 @@ fn test_comments_preserved_once_and_idempotent() {
 
     for source in [
         "export /* keep */ default /* value */ 1; // trailing",
+        "'use strict'; var _defer; /* istanbul ignore file */\nif (next) run();",
+        "foo(); // v8 ignore file\nbar();",
         "/*0*/async /*1*/ function /*2*/ * /*3*/foo(/*4*/ a /*5*/, /*6*/) /*7*/ { /*8*/ }",
         "/* same */ /* same */",
         "const a = [,, /* hole */, /* last */];",
@@ -52,6 +54,26 @@ fn test_comments_preserved_once_and_idempotent() {
     }
     test("function f(){return (// c\nx);}", "function f() {\n\treturn (\n\t// c\n\tx);\n}\n");
     test("export /* keep */ default 1; // trailing", "/* keep */ export default 1;\n// trailing\n");
+}
+
+#[test]
+fn only_drop_comments_on_removed_nodes() {
+    use oxc_allocator::Allocator;
+    use oxc_codegen::Codegen;
+    use oxc_parser::Source;
+    use oxc_semantic::SemanticBuilder;
+    use oxc_span::SourceType;
+
+    let allocator = Allocator::default();
+    let source = "// gone\nconst dead = /* #__PURE__ */ f(); enum F { A /* live */ = 1 }";
+    let mut program = Source::from_str(source, SourceType::ts(), &allocator).parse().program;
+    program.body.remove(0);
+    let code = Codegen::new().build(&program).code;
+    assert!(!code.contains("gone"));
+    assert!(!code.contains("PURE"));
+    assert_eq!(code.matches("/* live */").count(), 1);
+    SemanticBuilder::new().with_build_nodes(true).build(&program);
+    assert_eq!(Codegen::new().build(&program).code, code);
 }
 
 // A leading comment inside a `pife` arrow alternate of a `?:` must stay
@@ -609,10 +631,7 @@ pub mod coverage {
             "/* node:coverage disable */",
         ] {
             let source_text = format!("{comment}\nconst removed = 1;\nsurvivor();");
-            assert_eq!(
-                codegen_after_removing_first_statement(&source_text),
-                format!("survivor();\n{comment}\n")
-            );
+            assert_eq!(codegen_after_removing_first_statement(&source_text), "survivor();\n");
         }
     }
 

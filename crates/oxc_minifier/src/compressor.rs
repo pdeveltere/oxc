@@ -1,6 +1,7 @@
 use oxc_allocator::Allocator;
 use oxc_ast::ast::*;
 use oxc_semantic::{Scoping, SemanticBuilder};
+use oxc_syntax::node::NodeId;
 
 use crate::{
     CompressOptions, ReusableTraverseCtx, compression_pass,
@@ -109,6 +110,16 @@ impl<'a> Compressor<'a> {
         ctx: &mut ReusableTraverseCtx<'a>,
     ) -> u8 {
         let mut iteration = 0u8;
+        let owners = &mut ctx.get_mut().state.leading_comment_owners;
+        for comment in &program.comments {
+            if comment.placement == CommentPlacement::Leading
+                && !comment.is_annotation()
+                && let Some(id) = comment.node_id.get()
+                && id != NodeId::ROOT
+            {
+                owners.insert(id, id);
+            }
+        }
         // Consume the drops Normalize recorded (`void x` -> `void 0`,
         // drop_console), so pass 1 already observes the pruned reference
         // counts and Normalize's drops cost no extra peephole pass. Normalize
@@ -131,6 +142,18 @@ impl<'a> Compressor<'a> {
                 break;
             }
             iteration += 1;
+        }
+        let owners = &ctx.get_mut().state.leading_comment_owners;
+        if !owners.is_empty() {
+            for comment in &program.comments {
+                if comment.placement == CommentPlacement::Leading
+                    && !comment.is_annotation()
+                    && let Some(id) = comment.node_id.get()
+                    && let Some(&owner) = owners.get(&id)
+                {
+                    comment.node_id.set(Some(owner));
+                }
+            }
         }
         iteration
     }

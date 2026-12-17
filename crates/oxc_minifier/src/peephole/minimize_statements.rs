@@ -193,6 +193,9 @@ impl<'a> PeepholeOptimizations {
             if let Some((previous_index, previous)) = &mut target
                 && decl.declarations.iter().all(|d| Self::can_move_bare_let(d, ctx))
             {
+                if let Some(first) = decl.declarations.first() {
+                    ctx.state.merge_declaration_comments(decl.node_id(), first.node_id());
+                }
                 previous.declarations.append(&mut decl.declarations);
                 retry_from.get_or_insert(*previous_index + 1);
             } else {
@@ -542,6 +545,9 @@ impl<'a> PeepholeOptimizations {
                 && let Some(Statement::VariableDeclaration(prev_var_decl)) = result.last_mut()
                 && kind == prev_var_decl.kind
             {
+                if let Some(first) = var_decl.declarations.first() {
+                    ctx.state.merge_declaration_comments(var_decl.node_id(), first.node_id());
+                }
                 prev_var_decl.declarations.append(&mut var_decl.declarations);
                 ctx.notice_change();
             } else {
@@ -556,6 +562,7 @@ impl<'a> PeepholeOptimizations {
         {
             ctx.notice_change();
         }
+        let mut original_id = Some(var_decl.node_id());
         let VariableDeclaration { span, declarations, declare, .. } = var_decl.unbox();
         for mut decl in declarations {
             if Self::should_remove_unused_declarator(&decl, kind, ctx) {
@@ -578,11 +585,17 @@ impl<'a> PeepholeOptimizations {
                 if let Some(Statement::VariableDeclaration(prev_var_decl)) = result.last_mut()
                     && kind == prev_var_decl.kind
                 {
+                    if let Some(id) = original_id.take() {
+                        ctx.state.merge_declaration_comments(id, decl.node_id());
+                    }
                     prev_var_decl.declarations.push(decl);
                     continue;
                 }
                 let new_decl =
                     Statement::new_variable_declaration(span, kind, [decl], declare, ctx);
+                if let Some(id) = original_id.take() {
+                    new_decl.set_node_id(id);
+                }
                 result.push(new_decl);
             }
         }

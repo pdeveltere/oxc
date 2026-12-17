@@ -4,9 +4,10 @@ use rustc_hash::{FxHashMap, FxHashSet};
 use smallvec::SmallVec;
 
 use oxc_ast::{
-    Comment, CommentContent, CommentKind, CommentPlacement,
+    AstKind, Comment, CommentContent, CommentKind, CommentPlacement,
     ast::{Expression, Program},
 };
+use oxc_ast_visit::{Visit, walk};
 use oxc_syntax::line_terminator::LineTerminatorSplitter;
 use oxc_syntax::node::NodeId;
 
@@ -30,6 +31,41 @@ impl Slot {
 }
 
 pub type CommentsMap = FxHashMap<(NodeId, Slot), CommentList>;
+
+struct LiveOwners<'slots>(&'slots mut [u8]);
+
+impl LiveOwners<'_> {
+    const LIVE: u8 = 1 << 7;
+
+    fn mark(&mut self, id: NodeId) {
+        if let Some(slots) = self.0.get_mut(id.index()) {
+            *slots |= Self::LIVE;
+        }
+    }
+
+    fn contains(&self, id: NodeId) -> bool {
+        self.0.get(id.index()).is_some_and(|slots| slots & Self::LIVE != 0)
+    }
+}
+
+impl<'a> Visit<'a> for LiveOwners<'_> {
+    fn enter_node(&mut self, kind: AstKind<'a>) {
+        self.mark(kind.node_id());
+    }
+
+    fn visit_expression(&mut self, mut expr: &Expression<'a>) {
+        loop {
+            let (left, right) = match expr {
+                Expression::BinaryExpression(binary) => (&binary.left, &binary.right),
+                Expression::LogicalExpression(logical) => (&logical.left, &logical.right),
+                _ => return walk::walk_expression(self, expr),
+            };
+            self.mark(expr.node_id());
+            self.visit_expression(right);
+            expr = left;
+        }
+    }
+}
 
 /// Whether [`Codegen::print_comments`] breaks the line between two adjacent comments.
 fn breaks_line_between(prev: &Comment, comment: &Comment) -> bool {
@@ -103,12 +139,7 @@ impl Codegen<'_> {
             if !keep {
                 continue;
             }
-            if self.comments.is_empty() {
-                self.comments.reserve(comments.len());
-                self.comment_slots.resize(program.next_node_id.get() as usize, 0);
-            }
-            self.has_property_key_annotations |= comment.is_property_key_annotation();
-            let (owner, slot) = if comment.is_coverage_ignore_file() {
+            let (owner, slot) = if comment.content == CommentContent::CoverageIgnoreFile {
                 (NodeId::ROOT, Slot::Leading)
             } else if let Some(owner) = comment.node_id.get() {
                 let slot = match comment.content {
@@ -123,9 +154,16 @@ impl Codegen<'_> {
                     },
                 };
                 (owner, slot)
-            } else {
+            } else if comment.is_legal() {
                 (NodeId::ROOT, Slot::End)
+            } else {
+                continue;
             };
+            if self.comments.is_empty() {
+                self.comments.reserve(comments.len());
+                self.comment_slots.resize(program.next_node_id.get() as usize, 0);
+            }
+            self.has_property_key_annotations |= comment.is_property_key_annotation();
             self.available_slots |= slot.mask();
             if let Some(slots) = self.comment_slots.get_mut(owner.index()) {
                 *slots |= slot.mask();
@@ -237,9 +275,24 @@ impl Codegen<'_> {
         }
     }
 
-    pub(crate) fn print_remaining_comments(&mut self) {
+    pub(crate) fn print_remaining_comments(&mut self, program: &Program<'_>) {
         if self.comments.is_empty() {
             return;
+        }
+        if self.comments.iter().any(|(&(owner, _), group)| {
+            owner != NodeId::ROOT && group.iter().any(|comment| !comment.is_legal())
+        }) {
+            let mut live = LiveOwners(&mut self.comment_slots);
+            live.visit_program(program);
+            self.comments.retain(|(owner, _), group| {
+                if !live.contains(*owner) {
+                    group.retain(|comment| comment.is_legal());
+                }
+                !group.is_empty()
+            });
+            if self.comments.is_empty() {
+                return;
+            }
         }
         let mut remaining: Vec<_> = self.comments.drain().flat_map(|(_, group)| group).collect();
         remaining.sort_unstable_by_key(|comment| {

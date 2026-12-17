@@ -55,7 +55,7 @@ impl Gen for Program<'_> {
         p.print_dangling_comments(NodeId::ROOT);
         p.print_directives_and_statements(&self.directives, &self.body, ctx);
         p.print_semicolon_if_needed();
-        p.print_remaining_comments();
+        p.print_remaining_comments(self);
     }
 }
 
