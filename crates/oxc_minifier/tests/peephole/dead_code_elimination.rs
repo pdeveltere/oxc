@@ -661,6 +661,26 @@ fn keep_use_strict_directives() {
 }
 
 #[test]
+fn preserve_parenthesized_expression_comments() {
+    test_same("use((flags & 1) /* Mask */ >>> 0);");
+    test_same("use(ready &&\n// fallback\n(a || b));");
+    test_same("use(x && /* outer */ (/* inner */ (a || b)));");
+    test("if (false) use((flags & 1) /* Mask */ >>> 0);", "");
+}
+
+#[test]
+fn preserve_switch_case_comments() {
+    test(
+        "switch (x) { case 1: a(); break; default: b(); // last\nbreak; }",
+        "switch (x) { case 1: a(); break; default: b(); // last\n}",
+    );
+    test(
+        "switch (x) { case 1: { a(); b(); // fall through\n} default: c(); }",
+        "switch (x) { case 1: a(); b();\n// fall through\ndefault: c(); }",
+    );
+}
+
+#[test]
 fn preserve_legal_comment_when_dce_removes_anchor() {
     // https://github.com/oxc-project/oxc/issues/19750
     test_with_options(

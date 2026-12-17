@@ -907,12 +907,9 @@ fn test_coercion_substitution_unknown_type() {
 fn test_coercion_substitution_all_type() {
     test(
         "export var x = /** @type {*} */ ({});\nif (x != null) throw 'a';\n",
-        "export var x = {};\nif (x != null) throw 'a';",
+        "export var x = (/** @type {*} */ {});\nif (x != null) throw 'a';",
     );
-    test(
-        "export var x = /** @type {*} */ (1);\nif (x != 0) throw 'a';\n",
-        "export var x = 1;\nif (x != 0) throw 'a';",
-    );
+    test_same("export var x = /** @type {*} */ (1);\nif (x != 0) throw 'a';\n");
 }
 
 #[test]

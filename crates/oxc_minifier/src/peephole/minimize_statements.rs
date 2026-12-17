@@ -194,7 +194,7 @@ impl<'a> PeepholeOptimizations {
                 && decl.declarations.iter().all(|d| Self::can_move_bare_let(d, ctx))
             {
                 if let Some(first) = decl.declarations.first() {
-                    ctx.state.merge_declaration_comments(decl.node_id(), first.node_id());
+                    ctx.state.move_comments(decl.node_id(), first.node_id());
                 }
                 previous.declarations.append(&mut decl.declarations);
                 retry_from.get_or_insert(*previous_index + 1);
@@ -546,7 +546,7 @@ impl<'a> PeepholeOptimizations {
                 && kind == prev_var_decl.kind
             {
                 if let Some(first) = var_decl.declarations.first() {
-                    ctx.state.merge_declaration_comments(var_decl.node_id(), first.node_id());
+                    ctx.state.move_comments(var_decl.node_id(), first.node_id());
                 }
                 prev_var_decl.declarations.append(&mut var_decl.declarations);
                 ctx.notice_change();
@@ -586,7 +586,7 @@ impl<'a> PeepholeOptimizations {
                     && kind == prev_var_decl.kind
                 {
                     if let Some(id) = original_id.take() {
-                        ctx.state.merge_declaration_comments(id, decl.node_id());
+                        ctx.state.move_comments(id, decl.node_id());
                     }
                     prev_var_decl.declarations.push(decl);
                     continue;

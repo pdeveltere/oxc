@@ -27,6 +27,7 @@ fn test_comments_preserved_once_and_idempotent() {
         "export /* keep */ default /* value */ 1; // trailing",
         "'use strict'; var _defer; /* istanbul ignore file */\nif (next) run();",
         "foo(); // v8 ignore file\nbar();",
+        "switch (x) { case 1: a(); b(); // fall through\ndefault: c(); // last\n}",
         "/*0*/async /*1*/ function /*2*/ * /*3*/foo(/*4*/ a /*5*/, /*6*/) /*7*/ { /*8*/ }",
         "/* same */ /* same */",
         "const a = [,, /* hole */, /* last */];",

@@ -595,15 +595,23 @@ impl Gen for SwitchCase<'_> {
         }
         p.print_colon();
 
-        if self.consequent.len() == 1 {
-            p.print_body(&self.consequent[0], ctx);
-            return;
+        if let [stmt] = self.consequent.as_slice() {
+            p.print_body(stmt, ctx);
+        } else {
+            let trailing = self
+                .consequent
+                .last()
+                .and_then(|stmt| p.take_comments(stmt.node_id(), Slot::Trailing));
+            p.print_soft_newline();
+            p.indent();
+            p.print_stmts(&self.consequent, ctx);
+            p.dedent();
+            if let Some(comments) = trailing {
+                p.print_semicolon_if_needed();
+                p.print_standalone_comments(&comments);
+            }
         }
-
-        p.print_soft_newline();
-        p.indent();
-        p.print_stmts(&self.consequent, ctx);
-        p.dedent();
+        p.print_trailing_comments(self.node_id());
     }
 }
 

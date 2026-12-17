@@ -128,7 +128,7 @@ pub struct MinifierState<'a> {
     /// the lifetime of this run.
     config: CompressionConfig,
 
-    pub(crate) leading_comment_owners: FxHashMap<NodeId, NodeId>,
+    pub(crate) comment_owners: FxHashMap<NodeId, NodeId>,
 
     /// Dense per-pass values, sparse persistent metadata, and optional
     /// reachability data indexed by semantic symbols.
@@ -178,7 +178,7 @@ impl<'a> MinifierState<'a> {
         let symbols = SymbolState::new(source_type, &options, scoping, allocator);
         Self {
             config: CompressionConfig { source_type, options, mode },
-            leading_comment_owners: FxHashMap::default(),
+            comment_owners: FxHashMap::default(),
             symbols,
             private_member_usage: PrivateMemberUsageStack::new(),
             body_frames: NonEmptyStack::new(BodyFrame::new(scoping.root_scope_id())),
@@ -210,10 +210,10 @@ impl<'a> MinifierState<'a> {
         &self.config.options
     }
 
-    pub(crate) fn merge_declaration_comments(&mut self, from: NodeId, to: NodeId) {
-        if !self.leading_comment_owners.is_empty()
+    pub(crate) fn move_comments(&mut self, from: NodeId, to: NodeId) {
+        if !self.comment_owners.is_empty()
             && to != NodeId::DUMMY
-            && let Some(owner) = self.leading_comment_owners.get_mut(&from)
+            && let Some(owner) = self.comment_owners.get_mut(&from)
         {
             *owner = to;
         }

@@ -141,6 +141,7 @@ impl<'a> Traverse<'a> for Normalize {
         if matches!(expr, Expression::ParenthesizedExpression(_)) {
             expr.replace_with(|expr| {
                 let Expression::ParenthesizedExpression(paren_expr) = expr else { unreachable!() };
+                ctx.state.move_comments(paren_expr.node_id(), paren_expr.expression.node_id());
                 paren_expr.unbox().expression
             });
         }
